@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'ui/app_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +23,9 @@ class MoniciApp extends StatelessWidget {
     return MaterialApp(
       title: 'Monici',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Roboto',
@@ -184,6 +190,8 @@ class _PinScreenState extends State<PinScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (unlocked) return const AppShell();
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
