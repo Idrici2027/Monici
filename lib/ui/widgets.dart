@@ -4,6 +4,7 @@ import '../data/finance_store.dart';
 import '../models/finance_models.dart';
 import '../utils/app_icons.dart';
 import '../utils/format.dart';
+import '../utils/fr.dart';
 import 'theme.dart';
 
 class SectionCard extends StatelessWidget {
@@ -20,9 +21,10 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = uiScale(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
+      margin: EdgeInsets.only(bottom: 10 * s),
+      padding: EdgeInsets.all(13 * s),
       decoration: cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,8 +34,8 @@ class SectionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: 16 * s,
                     fontWeight: FontWeight.bold,
                     color: kInk,
                   ),
@@ -42,7 +44,7 @@ class SectionCard extends StatelessWidget {
               if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 8 * s),
           child,
         ],
       ),
@@ -69,6 +71,7 @@ class TxTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = uiScale(context);
     final store = FinanceStore.instance;
     final isTransfer = tx.type == TxType.transfer;
     final cat = store.categoryById(tx.categoryId);
@@ -96,15 +99,15 @@ class TxTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          padding: EdgeInsets.symmetric(vertical: 5 * s, horizontal: 4),
           child: Row(
             children: [
               CircleAvatar(
-                radius: 21,
+                radius: 21 * s,
                 backgroundColor: iconColor.withAlpha(35),
-                child: Icon(icon, color: iconColor, size: 22),
+                child: Icon(icon, color: iconColor, size: 22 * s),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 10 * s),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,32 +116,32 @@ class TxTile extends StatelessWidget {
                       store.displayTitle(tx),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 14.5,
+                        fontSize: 14.5 * s,
                         color: kInk,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 1 * s),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: kMuted),
+                      style: TextStyle(fontSize: 12 * s, color: kMuted),
                     ),
                     Text(
-                      '${formatDate(tx.date)} • ${formatTime(tx.date)}',
-                      style: const TextStyle(fontSize: 11, color: kMuted),
+                      '${formatDateFr(tx.date)} • ${formatTime(tx.date)}',
+                      style: TextStyle(fontSize: 11 * s, color: kMuted),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8 * s),
               Text(
                 amountText,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 14.5,
+                  fontSize: 14.5 * s,
                   color: color,
                 ),
               ),

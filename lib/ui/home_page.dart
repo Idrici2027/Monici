@@ -4,9 +4,11 @@ import '../data/finance_store.dart';
 import '../models/finance_models.dart';
 import '../utils/app_icons.dart';
 import '../utils/format.dart';
+import '../utils/fr.dart';
 import 'account_sheet.dart';
 import 'add_transaction_sheet.dart';
 import 'charts.dart';
+import 'months_summary_page.dart';
 import 'theme.dart';
 import 'tx_detail_sheet.dart';
 import 'widgets.dart';
@@ -22,7 +24,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final store = FinanceStore.instance;
   late DateTime month;
-  int rangeMode = 0; // 0: 30 يوماً، 1: 90 يوماً، 2: هذه السنة، 3: مخصص، 4: شهري
+  int rangeMode = 0; // 0: 30 jours، 1: 90 jours، 2: cette année، 3: مخصص، 4: شهري
   DateTimeRange? custom;
 
   @override
@@ -38,26 +40,43 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final s = uiScale(context);
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+          padding: EdgeInsets.fromLTRB(12, 8 * s, 12, 80 * s),
           children: [
-            _summaryCard(),
-            _accountsCard(),
-            _weekCard(),
-            _balanceCard(),
-            _recentCard(),
+            _summaryCard(s),
+            _accountsCard(s),
+            _weekCard(s),
+            _balanceCard(s),
+            _recentCard(s),
           ],
         );
       },
     );
   }
 
-  // ------------------------------------------------------------ الملخص
+  Widget _compactIconButton({
+    required Widget icon,
+    required VoidCallback onPressed,
+    String? tooltip,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: icon,
+      onPressed: onPressed,
+      iconSize: 22,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+    );
+  }
 
-  Widget _summaryCard() {
+  // ------------------------------------------------------------ Résumé
+
+  Widget _summaryCard(double s) {
     final inc = store.monthIncome(month);
     final exp = store.monthExpense(month);
     final net = inc - exp;
@@ -67,66 +86,91 @@ class _HomePageState extends State<HomePage> {
 
     Widget stat(String label, int value, Color color, String pct) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: EdgeInsets.symmetric(vertical: 3 * s),
         child: Row(
           children: [
             Container(
-              width: 10,
-              height: 10,
+              width: 8 * s,
+              height: 8 * s,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(label, style: const TextStyle(color: kMuted, fontSize: 13)),
-            ),
+            SizedBox(width: 6 * s),
             Text(
-              formatMoney(value),
-              style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 14),
+              ltr(label),
+              style: TextStyle(color: kMuted, fontSize: 12.5 * s),
+            ),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatMoney(value),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                      fontSize: 13 * s,
+                    ),
+                  ),
+                ),
+              ),
             ),
             if (pct.isNotEmpty)
-              Text(' $pct', style: const TextStyle(color: kMuted, fontSize: 11)),
+              Text(' $pct', style: TextStyle(color: kMuted, fontSize: 10.5 * s)),
           ],
         ),
       );
     }
 
     return SectionCard(
-      title: 'ملخص الشهر',
+      title: ltr('Résumé'),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              IconButton(
+              _compactIconButton(
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => _shift(-1),
               ),
               Text(
-                monthTitle(month),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ltr(monthTitleFr(month)),
+                style: TextStyle(fontSize: 15 * s, fontWeight: FontWeight.bold),
               ),
-              IconButton(
+              _compactIconButton(
                 icon: const Icon(Icons.chevron_left),
                 onPressed: () => _shift(1),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 2 * s),
           Row(
             children: [
-              SizedBox(
-                width: 110,
-                height: 110,
-                child: CustomPaint(painter: DonutPainter(inc, exp)),
+              Semantics(
+                button: true,
+                label: 'Résumé des mois précédents',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => openMonthsSummary(context),
+                  child: SizedBox(
+                    width: 88 * s,
+                    height: 88 * s,
+                    child: CustomPaint(
+                      painter: DonutPainter(inc, exp, stroke: 12 * s),
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(width: 16),
+              SizedBox(width: 12 * s),
               Expanded(
                 child: Column(
                   children: [
-                    stat('الإيرادات', inc, kIncome, total == 0 ? '' : '$incPct%'),
-                    stat('المصروفات', exp, kExpense, total == 0 ? '' : '$expPct%'),
-                    const Divider(height: 14),
-                    stat('الصافي', net, net >= 0 ? kIncome : kExpense, ''),
+                    stat('Revenus :', inc, kIncome,
+                        total == 0 ? '' : '$incPct%'),
+                    stat('Dépenses :', exp, kExpense,
+                        total == 0 ? '' : '$expPct%'),
+                    Divider(height: 10 * s),
+                    stat('Total :', net, net >= 0 ? kIncome : kExpense, ''),
                   ],
                 ),
               ),
@@ -137,15 +181,15 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ------------------------------------------------------------ الحسابات
+  // ------------------------------------------------------------ Comptes
 
-  Widget _accountsCard() {
+  Widget _accountsCard(double s) {
     return SectionCard(
-      title: 'الحسابات',
+      title: ltr('Comptes'),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          _compactIconButton(
             tooltip: 'تحويل بين الحسابات',
             icon: const Icon(Icons.swap_horiz, color: kTransfer),
             onPressed: () {
@@ -156,7 +200,7 @@ class _HomePageState extends State<HomePage> {
               showAddTransactionSheet(context, initialType: TxType.transfer);
             },
           ),
-          IconButton(
+          _compactIconButton(
             tooltip: 'حساب جديد',
             icon: const Icon(Icons.add_circle_outline, color: kBrand),
             onPressed: () => showAccountSheet(context),
@@ -171,29 +215,29 @@ class _HomePageState extends State<HomePage> {
               borderRadius: BorderRadius.circular(12),
               onTap: () => showAccountSheet(context, acc: a),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                padding: EdgeInsets.symmetric(vertical: 5 * s, horizontal: 4),
                 child: Row(
                   children: [
                     CircleAvatar(
-                      radius: 20,
+                      radius: 18 * s,
                       backgroundColor: kBrand.withAlpha(35),
-                      child: Icon(accountIcon(a.kind), color: kBrand, size: 21),
+                      child: Icon(accountIcon(a.kind), color: kBrand, size: 20 * s),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 10 * s),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             a.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 14.5,
+                              fontSize: 14 * s,
                             ),
                           ),
                           Text(
-                            '${kAccountKinds[a.kind] ?? ''} • أُنشئ في ${formatDate(a.createdAt)}',
-                            style: const TextStyle(fontSize: 11, color: kMuted),
+                            ltr('Première utilisation : ${formatDateFr(a.createdAt)}'),
+                            style: TextStyle(fontSize: 11 * s, color: kMuted),
                           ),
                         ],
                       ),
@@ -202,6 +246,7 @@ class _HomePageState extends State<HomePage> {
                       formatMoney(bal),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
+                        fontSize: 14 * s,
                         color: bal < 0 ? kExpense : kInk,
                       ),
                     ),
@@ -210,16 +255,18 @@ class _HomePageState extends State<HomePage> {
               ),
             );
           }),
-          const Divider(height: 18),
+          Divider(height: 14 * s),
           Row(
             children: [
-              const Expanded(
-                child: Text('المجموع',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(
+                  ltr('Total'),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14 * s),
+                ),
               ),
               Text(
                 formatMoney(store.totalBalance),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14 * s),
               ),
             ],
           ),
@@ -228,9 +275,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ------------------------------------------------------------ آخر 7 أيام
+  // ------------------------------------------------------------ 7 derniers jours
 
-  Widget _weekCard() {
+  Widget _weekCard(double s) {
     final today = dayOnly(DateTime.now());
     final days = List.generate(
       7,
@@ -242,23 +289,29 @@ class _HomePageState extends State<HomePage> {
       sum += v;
     }
     return SectionCard(
-      title: 'مصروفات آخر 7 أيام',
+      title: ltr('Dépenses - 7 derniers jours'),
       trailing: Text(
         formatMoney(sum),
-        style: const TextStyle(color: kExpense, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: kExpense,
+          fontWeight: FontWeight.bold,
+          fontSize: 13 * s,
+        ),
       ),
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: WeekBars(
           days: days,
           values: values,
+          height: 150 * s,
+          scale: s,
           onTap: (i) => showDaySheet(context, days[i]),
         ),
       ),
     );
   }
 
-  // ------------------------------------------------------------ تطور الرصيد
+  // ------------------------------------------------------------ Solde
 
   Future<void> _pickCustom() async {
     final today = dayOnly(DateTime.now());
@@ -279,16 +332,16 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Widget _balanceCard() {
+  Widget _balanceCard(double s) {
     final today = dayOnly(DateTime.now());
     List<int> values;
     String startLabel;
-    String endLabel = formatDate(today);
+    String endLabel = formatDateFr(today);
 
     if (rangeMode == 4) {
       values = store.monthEndBalances(12);
-      startLabel = monthTitle(DateTime(today.year, today.month - 11));
-      endLabel = monthTitle(today);
+      startLabel = monthTitleFr(DateTime(today.year, today.month - 11));
+      endLabel = monthTitleFr(today);
     } else {
       DateTime from;
       DateTime to = today;
@@ -303,8 +356,8 @@ class _HomePageState extends State<HomePage> {
         to = custom?.end ?? today;
       }
       values = store.balanceSeries(from, to);
-      startLabel = formatDate(from);
-      endLabel = formatDate(to);
+      startLabel = formatDateFr(from);
+      endLabel = formatDateFr(to);
     }
 
     var lo = 0;
@@ -320,9 +373,12 @@ class _HomePageState extends State<HomePage> {
 
     Widget chip(String label, int mode, {VoidCallback? onTap}) {
       return Padding(
-        padding: const EdgeInsetsDirectional.only(end: 8),
+        padding: const EdgeInsetsDirectional.only(end: 6),
         child: ChoiceChip(
-          label: Text(label),
+          label: Text(ltr(label), style: TextStyle(fontSize: 12 * s)),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
           selected: rangeMode == mode,
           selectedColor: kBrand.withAlpha(60),
           onSelected: (_) {
@@ -338,72 +394,80 @@ class _HomePageState extends State<HomePage> {
 
     final now = DateTime.now();
     return SectionCard(
-      title: 'تطور الرصيد',
+      title: ltr('Solde'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('المتاح حالياً',
-              style: TextStyle(color: kMuted, fontSize: 12)),
+          Text(
+            ltr('Montant total disponible:'),
+            style: TextStyle(color: kMuted, fontSize: 12 * s),
+          ),
           Text(
             formatMoney(store.totalBalance),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 22 * s, fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 6 * s),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                chip('30 يوماً', 0),
-                chip('90 يوماً', 1),
-                chip('هذه السنة', 2),
-                chip('فترة مخصصة', 3, onTap: _pickCustom),
-                chip('شهري', 4),
+                chip('30 jours', 0),
+                chip('90 jours', 1),
+                chip('Cette année', 2),
+                chip('Personnalisé', 3, onTap: _pickCustom),
+                chip('Mensuel', 4),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 8 * s),
           SizedBox(
-            height: 140,
+            height: 115 * s,
             width: double.infinity,
             child: CustomPaint(painter: AreaChartPainter(values, kBrand)),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 4 * s),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(startLabel, style: const TextStyle(fontSize: 11, color: kMuted)),
-              Text(endLabel, style: const TextStyle(fontSize: 11, color: kMuted)),
+              Text(ltr(startLabel),
+                  style: TextStyle(fontSize: 10.5 * s, color: kMuted)),
+              Text(ltr(endLabel),
+                  style: TextStyle(fontSize: 10.5 * s, color: kMuted)),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 2 * s),
           Text(
-            'الأدنى: ${formatMoney(lo)}  •  الأعلى: ${formatMoney(hi)}',
-            style: const TextStyle(fontSize: 12, color: kMuted),
+            ltr('Min : ${formatMoney(lo)}  •  Max : ${formatMoney(hi)}'),
+            style: TextStyle(fontSize: 11.5 * s, color: kMuted),
           ),
           if (rangeMode == 4 && values.length >= 12) ...[
-            const Divider(height: 22),
-            const Text('مقارنة الأشهر',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
+            Divider(height: 16 * s),
+            Text(ltr('Comparaison des mois'),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13 * s)),
+            SizedBox(height: 4 * s),
             ...List.generate(6, (k) {
               final idx = 11 - k;
               final m = DateTime(now.year, now.month - k);
               final diff = values[idx] - values[idx - 1];
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: EdgeInsets.symmetric(vertical: 3 * s),
                 child: Row(
                   children: [
-                    Expanded(child: Text(monthTitle(m))),
+                    Expanded(
+                      child: Text(ltr(monthTitleFr(m)),
+                          style: TextStyle(fontSize: 13 * s)),
+                    ),
                     Text(formatMoney(values[idx]),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 10),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 13 * s)),
+                    const SizedBox(width: 8),
                     SizedBox(
-                      width: 100,
+                      width: 96,
                       child: Text(
                         formatMoney(diff, signed: true),
                         textAlign: TextAlign.end,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5 * s,
                           color: diff >= 0 ? kIncome : kExpense,
                         ),
                       ),
@@ -418,24 +482,29 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ------------------------------------------------------------ آخر العمليات
+  // ------------------------------------------------------------ Transactions
 
-  Widget _recentCard() {
+  Widget _recentCard(double s) {
     final list = store.txs.take(8).toList();
     return SectionCard(
-      title: 'سجل العمليات',
+      title: ltr('Transactions'),
       trailing: TextButton(
         onPressed: widget.onShowAll,
-        child: const Text('عرض الكل'),
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 32),
+        ),
+        child: Text(ltr('Voir tout'), style: TextStyle(fontSize: 13 * s)),
       ),
       child: list.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
+          ? Padding(
+              padding: EdgeInsets.symmetric(vertical: 14 * s),
               child: Center(
                 child: Text(
-                  'لا توجد عمليات بعد.\nاضغط + لإضافة أول عملية.',
+                  ltr('Aucune transaction.\nAppuyez sur + pour en ajouter une.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: kMuted),
+                  style: const TextStyle(color: kMuted),
                 ),
               ),
             )

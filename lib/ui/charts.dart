@@ -8,12 +8,12 @@ import 'theme.dart';
 class DonutPainter extends CustomPainter {
   final int income;
   final int expense;
+  final double stroke;
 
-  DonutPainter(this.income, this.expense);
+  DonutPainter(this.income, this.expense, {this.stroke = 16.0});
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 16.0;
     final rect = Rect.fromLTWH(
       stroke / 2,
       stroke / 2,
@@ -23,7 +23,7 @@ class DonutPainter extends CustomPainter {
     final base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = const Color(0xFFEDE8E2);
+      ..color = const Color(0xFFE0E0E0);
     canvas.drawArc(rect, 0, 2 * math.pi, false, base);
 
     final total = income + expense;
@@ -45,7 +45,7 @@ class DonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant DonutPainter old) =>
-      old.income != income || old.expense != expense;
+      old.income != income || old.expense != expense || old.stroke != stroke;
 }
 
 class AreaChartPainter extends CustomPainter {
@@ -53,6 +53,9 @@ class AreaChartPainter extends CustomPainter {
   final Color color;
 
   AreaChartPainter(this.values, this.color);
+
+  static String _label(int minor) =>
+      '${minor < 0 ? '-' : ''}${formatNumber(minor)}';
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -72,17 +75,46 @@ class AreaChartPainter extends CustomPainter {
     final hi = maxV + pad;
     final range = hi - lo;
 
+    // مساحة تدريج القيم على الجانب الأيسر.
+    const axisW = 46.0;
+    const rightPad = 6.0;
+    final plotW = size.width - axisW - rightPad;
+
     double xAt(int i) {
-      if (values.length == 1) return size.width / 2;
-      return size.width * i / (values.length - 1);
+      if (values.length == 1) return axisW + plotW / 2;
+      return axisW + plotW * i / (values.length - 1);
     }
 
     double yAt(int v) => size.height - (v - lo) / range * size.height;
 
+    // خطوط الشبكة وتدريج القيم.
+    final gridPaint = Paint()
+      ..color = const Color(0x1F000000)
+      ..strokeWidth = 1;
+    for (var k = 0; k < 4; k++) {
+      final f = k / 3;
+      final y = size.height * f;
+      canvas.drawLine(Offset(axisW, y), Offset(size.width, y), gridPaint);
+      final v = (hi - range * f).round();
+      final tp = TextPainter(
+        text: TextSpan(
+          text: _label(v),
+          style: const TextStyle(fontSize: 8.5, color: kMuted),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: axisW - 4);
+      var ty = y - tp.height / 2;
+      if (ty < 0) ty = 0;
+      if (ty > size.height - tp.height) ty = size.height - tp.height;
+      tp.paint(canvas, Offset(0, ty));
+    }
+
     if (lo < 0 && hi > 0) {
       final zy = yAt(0);
       canvas.drawLine(
-        Offset(0, zy),
+        Offset(axisW, zy),
         Offset(size.width, zy),
         Paint()
           ..color = const Color(0x33000000)
@@ -118,13 +150,13 @@ class AreaChartPainter extends CustomPainter {
       line,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
+        ..strokeWidth = 2.2
         ..strokeJoin = StrokeJoin.round
         ..color = color,
     );
     final last = Offset(xAt(values.length - 1), yAt(values.last));
-    canvas.drawCircle(last, 5, Paint()..color = Colors.white);
-    canvas.drawCircle(last, 3.5, Paint()..color = color);
+    canvas.drawCircle(last, 4.5, Paint()..color = Colors.white);
+    canvas.drawCircle(last, 3.2, Paint()..color = color);
   }
 
   @override
@@ -135,12 +167,16 @@ class WeekBars extends StatelessWidget {
   final List<DateTime> days;
   final List<int> values;
   final ValueChanged<int> onTap;
+  final double height;
+  final double scale;
 
   const WeekBars({
     super.key,
     required this.days,
     required this.values,
     required this.onTap,
+    this.height = 210,
+    this.scale = 1,
   });
 
   @override
@@ -150,8 +186,10 @@ class WeekBars extends StatelessWidget {
       if (v > maxV) maxV = v;
     }
     final today = dayOnly(DateTime.now());
+    final valueBox = 15 * scale;
+    final valueGap = 3 * scale;
     return SizedBox(
-      height: 210,
+      height: height,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: List.generate(days.length, (i) {
@@ -166,7 +204,7 @@ class WeekBars extends StatelessWidget {
                 children: [
                   Expanded(
                     child: LayoutBuilder(builder: (context, c) {
-                      final avail = c.maxHeight - 24;
+                      final avail = c.maxHeight - valueBox - valueGap - 2;
                       double h = 0;
                       if (maxV > 0 && v > 0 && avail > 0) {
                         h = avail * v / maxV;
@@ -176,44 +214,46 @@ class WeekBars extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           SizedBox(
-                            height: 16,
+                            height: valueBox,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 formatNumber(v),
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 10 * scale + 1,
                                   fontWeight: FontWeight.w600,
                                   color: v > 0 ? kInk : kMuted,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(height: valueGap),
                           Container(
-                            width: 22,
+                            width: 20 * scale,
                             height: h,
                             decoration: BoxDecoration(
-                              color: isToday ? kBrand : kBrand.withAlpha(150),
-                              borderRadius: BorderRadius.circular(6),
+                              color: isToday
+                                  ? kExpense
+                                  : kExpense.withAlpha(170),
+                              borderRadius: BorderRadius.circular(5),
                             ),
                           ),
                         ],
                       );
                     }),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 4 * scale),
                   Text(
                     kWeekdayShort[d.weekday - 1],
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11 * scale,
                       fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                      color: isToday ? kBrand : kInk,
+                      color: isToday ? kExpense : kInk,
                     ),
                   ),
                   Text(
                     formatShortDate(d),
-                    style: const TextStyle(fontSize: 10, color: kMuted),
+                    style: TextStyle(fontSize: 10 * scale, color: kMuted),
                   ),
                 ],
               ),
